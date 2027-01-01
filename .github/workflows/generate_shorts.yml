@@ -4,61 +4,61 @@ run-name: Generate Shorts ${{ inputs.job_id }}
 on:
   workflow_dispatch:
     inputs:
-      konu_basligi:
+      job_id:
+        description: Uygulama tarafından oluşturulan benzersiz iş kimliği
+        required: true
+        type: string
+      topic:
         description: Konu veya hikaye
         required: true
         type: string
-      video_modu:
+      mode:
         description: Video modu
         required: true
         type: choice
         options:
           - stok_video
-          - yerel_gorseller
-      ses_secimi:
+          - cizgi_film
+      voice:
         description: Türkçe ses
         required: true
         type: choice
         options:
-          - emel
-          - ahmet
-      arka_plan_muzigi:
+          - tr-TR-EmelNeural
+          - tr-TR-AhmetNeural
+      background_music:
         description: Arka plan müziği
         required: true
-        type: boolean
-        default: true
-      is_pro:
-        description: PRO üretim (filigransız)
-        required: true
-        type: boolean
-        default: false
-      job_id:
-        description: Uygulama tarafından oluşturulan benzersiz iş kimliği
-        required: true
-        type: string
+        type: choice
+        options:
+          - "true"
+          - "false"
 
 permissions:
-  contents: read
-  actions: read
+  contents: write
 
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    # Inputs reach the shell only through environment variables (no script injection).
+    env:
+      JOB_ID: ${{ inputs.job_id }}
+      TOPIC: ${{ inputs.topic }}
+      MODE: ${{ inputs.mode }}
+      VOICE: ${{ inputs.voice }}
+      BACKGROUND_MUSIC: ${{ inputs.background_music }}
     steps:
+      - name: Validate job id
+        run: '[[ "$JOB_ID" =~ ^[A-Za-z0-9_-]{1,40}$ ]]'
+
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg, ImageMagick, and Turkish speech fonts
+      - name: Install FFmpeg and fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg imagemagick fonts-dejavu-core fonts-liberation espeak-ng
-          # Pillow and FFmpeg render the video; allow ImageMagick text paths if it is used locally.
-          for policy in /etc/ImageMagick-*/policy.xml; do
-            if [ -f "$policy" ]; then
-              sudo sed -i '/pattern="@\*"/d' "$policy"
-            fi
-          done
+          sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -68,26 +68,52 @@ jobs:
           cache-dependency-path: engine/requirements.txt
 
       - name: Install engine dependencies
-        working-directory: engine
-        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+        run: pip install -r engine/requirements.txt
 
-      - name: Generate MP4
-        working-directory: engine
+      # The app reads the "1.", "2.", "3." step name prefixes to show progress.
+      - name: 1. Script
         env:
-          KONU_BASLIGI: ${{ inputs.konu_basligi }}
-          VIDEO_MODU: ${{ inputs.video_modu }}
-          SES_SECIMI: ${{ inputs.ses_secimi }}
-          ARKA_PLAN_MUZIGI: ${{ inputs.arka_plan_muzigi }}
-          IS_PRO: ${{ inputs.is_pro }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-        run: python generator.py
+        run: python engine/generate_video.py script
+
+      - name: 2. Voice and scenes
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python engine/generate_video.py media
+
+      - name: 3. Render
+        run: python engine/generate_video.py render
 
       - name: Upload generated video
         uses: actions/upload-artifact@v4
         with:
           name: shorts-${{ inputs.job_id }}
-          path: engine/output/shorts_final.mp4
+          path: output/shorts_${{ inputs.job_id }}.mp4
           if-no-files-found: error
           retention-days: 7
+
+      - name: Publish MP4 to the renders branch
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Build the commit in a temporary index so the checkout is left untouched.
+          export GIT_INDEX_FILE="$RUNNER_TEMP/renders.index"
+          for attempt in 1 2 3 4 5; do
+            rm -f "$GIT_INDEX_FILE"
+            parent=()
+            if git fetch -q --depth=1 origin renders; then
+              git read-tree FETCH_HEAD
+              parent=(-p FETCH_HEAD)
+            fi
+            blob=$(git hash-object -w "output/shorts_${JOB_ID}.mp4")
+            git update-index --add --cacheinfo "100644,$blob,renders/${JOB_ID}.mp4"
+            commit=$(git commit-tree "$(git write-tree)" "${parent[@]}" -m "Render ${JOB_ID}")
+            if git push -q origin "$commit:refs/heads/renders"; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "Could not push to the renders branch" >&2
+          exit 1
