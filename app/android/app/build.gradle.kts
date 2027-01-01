@@ -26,6 +26,9 @@ android {
         release {
             // Debug-signed so the APK installs without a private key. Replace before publishing to Google Play.
             signingConfig = signingConfigs.getByName("debug")
+            // R8 strips the WorkManager database constructor (used by AdMob), crashing on launch.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
