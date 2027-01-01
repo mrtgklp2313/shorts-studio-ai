@@ -1,0 +1,93 @@
+name: Generate Shorts
+run-name: Generate Shorts ${{ inputs.job_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      konu_basligi:
+        description: Konu veya hikaye
+        required: true
+        type: string
+      video_modu:
+        description: Video modu
+        required: true
+        type: choice
+        options:
+          - stok_video
+          - yerel_gorseller
+      ses_secimi:
+        description: Türkçe ses
+        required: true
+        type: choice
+        options:
+          - emel
+          - ahmet
+      arka_plan_muzigi:
+        description: Arka plan müziği
+        required: true
+        type: boolean
+        default: true
+      is_pro:
+        description: PRO üretim (filigransız)
+        required: true
+        type: boolean
+        default: false
+      job_id:
+        description: Uygulama tarafından oluşturulan benzersiz iş kimliği
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg, ImageMagick, and Turkish speech fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg imagemagick fonts-dejavu-core fonts-liberation espeak-ng
+          # Pillow and FFmpeg render the video; allow ImageMagick text paths if it is used locally.
+          for policy in /etc/ImageMagick-*/policy.xml; do
+            if [ -f "$policy" ]; then
+              sudo sed -i '/pattern="@\*"/d' "$policy"
+            fi
+          done
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: engine/requirements.txt
+
+      - name: Install engine dependencies
+        working-directory: engine
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Generate MP4
+        working-directory: engine
+        env:
+          KONU_BASLIGI: ${{ inputs.konu_basligi }}
+          VIDEO_MODU: ${{ inputs.video_modu }}
+          SES_SECIMI: ${{ inputs.ses_secimi }}
+          ARKA_PLAN_MUZIGI: ${{ inputs.arka_plan_muzigi }}
+          IS_PRO: ${{ inputs.is_pro }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: python generator.py
+
+      - name: Upload generated video
+        uses: actions/upload-artifact@v4
+        with:
+          name: shorts-${{ inputs.job_id }}
+          path: engine/output/shorts_final.mp4
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,27 @@
+name: shorts_studio_ai
+description: Turkish Shorts and cartoon video creation studio.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+  flutter: ">=3.35.1"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  archive: ^4.0.7
+  google_mobile_ads: ^7.0.0
+  http: ^1.2.2
+  path_provider: ^2.1.5
+  purchases_flutter: ^8.4.2
+  shared_preferences: ^2.3.3
+  video_player: ^2.9.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
