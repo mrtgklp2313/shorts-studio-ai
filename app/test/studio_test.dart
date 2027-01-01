@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -113,7 +113,7 @@ void main() {
     expect(find.text('2. Reklamı İzle & +1 Kredi Kazan (2/2)'), findsOneWidget);
     expect(find.text('Harika! +1 Kredi için son 1 reklam kaldı (1/2)'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'Konu');
+    await tester.enterText(find.byType(EditableText), 'Konu');
     await tester.tap(find.text('Videoyu Oluştur'));
     // The create button spins while the dialog is open, so pumpAndSettle would not settle.
     await tester.pump();
