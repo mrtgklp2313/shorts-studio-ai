@@ -48,34 +48,6 @@ jobs:
           "$tools/apksigner" verify --verbose "$apk"
           "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.mgtechnology.shortsstudioai'"
 
-      - name: TEMP enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: TEMP install and launch smoke test
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          script: |
-            adb install app/build/app/outputs/flutter-apk/app-release.apk
-            adb logcat -c
-            adb shell am start -W -n com.mgtechnology.shortsstudioai/.MainActivity
-            sleep 45
-            adb exec-out screencap -p > screen.png
-            adb logcat -d -b crash
-            adb shell pidof com.mgtechnology.shortsstudioai
-
-      - name: TEMP upload screenshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: smoke-screen
-          path: screen.png
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
