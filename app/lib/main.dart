@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:http/http.dart' as http;
@@ -101,7 +102,7 @@ class SubscriptionService {
       (item) => item.packageType == type,
       orElse: () => throw StateError('Seçilen plan mağazada yapılandırılmamış.'),
     );
-    await Purchases.purchase(PurchaseParams.package(package));
+    await Purchases.purchasePackage(package);
   }
 }
 
@@ -577,9 +578,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
               onPressed: _busy ? null : () async {
                 try {
                   await SubscriptionService.restore();
+                  if (!mounted) return;
                   await widget.onProChanged();
                 } catch (error) {
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(error.toString())));
                 }
               },
               child: const Text('Satın alımları geri yükle'),
