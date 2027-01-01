@@ -4,24 +4,37 @@ Türkçe Shorts ve çizgi film içerikleri için Flutter mobil stüdyosu ve GitH
 
 ## Proje yapısı
 
-- `app/`: Flutter Android uygulaması (dark tema, kredi/ödüllü reklam, abonelik ekranı, üretim takibi ve MP4 önizleme)
-- `engine/`: senaryo, Türkçe seslendirme, dinamik altyazı ve 9:16 MP4 üretimi
-- `.github/workflows/generate_shorts.yml`: manuel/API tetiklemeli video üretimi ve artifact
+- `app/`: Flutter Android uygulaması (kredi/ödüllü reklam, abonelik ekranı, üretim takibi, MP4 önizleme ve paylaşma)
+- `engine/generate_video.py`: senaryo, Türkçe seslendirme, sahneler, altyazı, müzik ve 9:16 MP4 üretimi
+- `.github/workflows/generate_shorts.yml`: uygulamanın tetiklediği video üretimi
 - `.github/workflows/build_apk.yml`: Android release APK derlemesi ve artifact
 
 ## Video üretimi
 
-`Generate Shorts` workflow'unu Actions sekmesinden çalıştırın. `konu_basligi`, `video_modu` (`stok_video` / `yerel_gorseller`), `ses_secimi` (`emel` / `ahmet`), müzik, PRO durumu ve benzersiz `job_id` alanlarını girin. Sonuç, `shorts-<job_id>` adlı yedi günlük workflow artifact'inde `shorts_final.mp4` olarak bulunur.
+`Generate Shorts` workflow'u `job_id`, `topic`, `mode` (`stok_video` / `cizgi_film`), `voice` (`tr-TR-EmelNeural` / `tr-TR-AhmetNeural`) ve `background_music` (`true` / `false`) girdilerini alır. MP4 hem `shorts-<job_id>` artifact'i (7 gün) olarak yüklenir hem de `renders` dalına gönderilir:
+`https://raw.githubusercontent.com/<owner>/<repo>/renders/renders/<job_id>.mp4`
+
+**Dikkat:** Depo herkese açıksa `renders` dalındaki videolar da herkese açıktır. Dosyalar otomatik silinmez; depo büyüdükçe eski videoları veya dalı temizleyin.
+
+Repository secret'ları (hepsi isteğe bağlı):
+
+| Secret | Kullanım | Yoksa |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Senaryo ve görsel ifadeleri | Konu cümlelere bölünür |
+| `PIXABAY_API_KEY` | Stok video | Animasyonlu koyu gradyan |
+| `GH_PAT` | Yayın adımına ortam değişkeni olarak aktarılır (gönderim `GITHUB_TOKEN` ile yapılır) | — |
+
+Çizgi film kareleri Pollinations.ai'den alınır (erişilemezse renkli gradyan). Seslendirme `edge-tts` ile yapılır; erişilemezse `espeak-ng` yedeği kullanılır.
 
 Yerel çalıştırma (Python 3.11 ve FFmpeg gerektirir):
 
 ```bash
 python -m pip install -r engine/requirements.txt
-KONU_BASLIGI="Kutup ışıklarının gizemi" VIDEO_MODU=yerel_gorseller SES_SECIMI=emel \
-  ARKA_PLAN_MUZIGI=true IS_PRO=false python engine/generator.py
+JOB_ID=deneme TOPIC="Kutup ışıklarının gizemi" MODE=cizgi_film VOICE=tr-TR-EmelNeural \
+  BACKGROUND_MUSIC=true python engine/generate_video.py
 ```
 
-Motor ilk çalıştırmada örnek dikey görselleri üretir; FFmpeg mevcutsa düşük sesli ambient müziği de üretir. `edge-tts` çevrim içi kullanılamazsa sistemde kurulu `espeak-ng` Türkçe ses yedeğine geçer. İki TTS yöntemi de yoksa üretim açıklayıcı bir hatayla durur. Çıktı `engine/output/shorts_final.mp4` konumundadır. Stok video için `PEXELS_API_KEY`, senaryo üretimi için tercihen `GROQ_API_KEY` veya `GEMINI_API_KEY` GitHub Actions repository secret'ı olarak eklenebilir. Bu anahtarlar olmadan metin ve yerel görsel yedeği kullanılır.
+Çıktı `output/shorts_deneme.mp4` konumundadır.
 
 ## Flutter uygulaması ve APK
 
@@ -40,28 +53,10 @@ APK, debug anahtarıyla imzalanır (Google Play'e yayınlamadan önce release an
 
 Uygulama ikonları `python tools/generate_icon.py` (Pillow ve DejaVu/Liberation Bold yazı tipi gerekir) ile yeniden üretilir.
 
-Uygulama, derleme zamanı `--dart-define` ayarları yoksa güvenli demo modunda açılır. Gerçek GitHub Actions entegrasyonu için `GITHUB_REPOSITORY=owner/repo` ile birlikte Actions `workflow_dispatch`, workflow-run okuma ve artifact indirme izinleri olan bir GitHub token gerekir. **GitHub token'ını mobil APK'ya gömmek güvenli değildir; APK'dan çıkarılabilir.** Yayın ortamında istekleri doğrulayan ve GitHub App kimlik bilgilerini sunucu tarafında saklayan küçük bir backend/proxy kullanın; uzun ömürlü PAT'i istemciye koymayın. Yalnızca özel, kısa ömürlü test derlemelerinde token'ı dışarıdan verin:
+### GitHub bağlantısı
 
-```bash
-flutter build apk --release --no-shrink \
-  --dart-define=GITHUB_REPOSITORY=owner/repo \
-  --dart-define=GITHUB_TOKEN=TEST_TOKEN
-```
+Uygulamada sağ üstteki dişli simgesinden GitHub Personal Access Token girin (varsayılan depo `mrtgklp2313/shorts-studio-ai`). Yalnızca bu depoya erişen, **Actions: read and write** izinli, kısa ömürlü bir fine-grained token önerilir. Token cihazda `shared_preferences` içinde şifrelenmeden saklanır; uygulamayı başkalarına dağıtacaksanız token'ı sunucuda tutan bir backend kullanın. Workflow `main` dalında çalıştırılır.
 
-PRO planlarının gerçek Google Play satın alımına dönüşmesi için RevenueCat projesi, `pro` entitlement'ı, `monthly`/`annual` package'leri ve Google Play ürünleri yapılandırılmalı; sonra `REVENUECAT_API_KEY` dart-define'ı sağlanmalıdır. Anahtar yokken paywall yerel demo PRO özelliğini açar; bu gerçek abonelik değildir. AdMob anahtarı yokken Google'ın test rewarded-ad birimi kullanılır; üretim sürümünde AdMob test birimini uygulama biriminizle değiştirin. Demo kredi/PRO değerleri yerel cihazda tutulur; güvenilir ödeme veya abuse koruması sağlamaz.
+### Kredi ve PRO
 
-## Yapılandırma
-
-| Ortam değişkeni | Gereklilik | Kullanım |
-| --- | --- | --- |
-| `GEMINI_API_KEY` | İsteğe bağlı | Türkçe senaryo ve sahne önerileri |
-| `GROQ_API_KEY` | İsteğe bağlı | Gemini alternatifi (tanımlıysa öncelikli) |
-| `PEXELS_API_KEY` | İsteğe bağlı | Dikey stok video arka planı |
-| `KONU_BASLIGI` | Yerel kullanımda isteğe bağlı | Kullanıcı konusu; varsayılan örnek kullanılır |
-| `VIDEO_MODU` | İsteğe bağlı | `stok_video` veya `yerel_gorseller` |
-| `SES_SECIMI` | İsteğe bağlı | `emel` veya `ahmet` |
-| `IS_PRO` | İsteğe bağlı | `true` ise filigran eklenmez |
-
-İsteğe bağlı servis hesapları ve anahtar sayfaları: [Google AI Studio](https://aistudio.google.com/app/apikey), [Groq Console](https://console.groq.com/keys), [Pexels API](https://www.pexels.com/api/), [AdMob](https://admob.google.com/) ve [RevenueCat](https://app.revenuecat.com/). Ücretsiz kullanım limitleri ve uygunluk servis sağlayıcıya göre değişebilir; güncel koşulları sağlayıcıdan kontrol edin.
-
-Kullanılan örnek görseller ve sentetik ambient ses bu projede üretilir; dışarıdan telifli medya indirilmez. Pexels içeriğini kullanmadan önce Pexels lisansını ve hesabınızın koşullarını inceleyin.
++1 video kredisi için kullanıcı iki ayrı dokunuşla iki ödüllü reklam izler. Başarısız üretimde kredi iade edilir. PRO planları (99 TL/ay, 499 TL/yıl) için RevenueCat projesi, `pro` entitlement'ı, `monthly`/`annual` package'leri ve Google Play ürünleri yapılandırılıp `--dart-define=REVENUECAT_API_KEY=...` verilmelidir; anahtar yokken PRO satın alınamaz. AdMob için Google'ın test reklam birimi ve uygulama kimliği kullanılır; yayından önce kendi kimliklerinizle değiştirin. Krediler yalnızca cihazda tutulur ve abuse koruması sağlamaz.

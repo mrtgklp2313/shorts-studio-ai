@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- allowBackup is off so the saved GitHub token is not copied to cloud backups. -->
     <application
+        android:allowBackup="false"
         android:label="Shorts Studio AI"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
