@@ -25,8 +25,8 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.50.4"
           cache: true
-          cache-dependency-path: app/pubspec.lock
 
       - name: Generate Android Gradle wrapper
         run: |
@@ -35,9 +35,9 @@ jobs:
           cp -R "$RUNNER_TEMP/android-template/android" app/android
           cp app/android-src/AndroidManifest.xml app/android/app/src/main/AndroidManifest.xml
           if [ -f app/android/app/build.gradle.kts ]; then
-            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' app/android/app/build.gradle.kts
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' app/android/app/build.gradle.kts
           else
-            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' app/android/app/build.gradle
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/' app/android/app/build.gradle
           fi
 
       - name: Resolve packages and analyze

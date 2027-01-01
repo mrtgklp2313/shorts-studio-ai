@@ -25,7 +25,7 @@ Motor ilk çalıştırmada örnek dikey görselleri üretir; FFmpeg mevcutsa dü
 
 ## Flutter uygulaması ve APK
 
-Flutter stable ve Android SDK ile:
+Flutter 3.50.4 ve Android SDK ile (Android 7.0 / API 24 veya üzeri):
 
 ```bash
 cd app

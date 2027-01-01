@@ -4,13 +4,14 @@ publish_to: none
 version: 1.0.0+1
 
 environment:
-  sdk: ">=3.4.0 <4.0.0"
+  sdk: ">=3.9.0 <4.0.0"
+  flutter: ">=3.35.1"
 
 dependencies:
   flutter:
     sdk: flutter
   archive: ^4.0.7
-  google_mobile_ads: ^5.3.1
+  google_mobile_ads: ^7.0.0
   http: ^1.2.2
   path_provider: ^2.1.5
   purchases_flutter: ^8.4.2
