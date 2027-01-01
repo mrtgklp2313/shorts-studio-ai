@@ -26,8 +26,15 @@ const proEntitlement = String.fromEnvironment(
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await MobileAds.instance.initialize();
-  await SubscriptionService.initialize();
+  // A failing or slow SDK must not stop the app from opening.
+  unawaited(MobileAds.instance.initialize().then<void>((_) {}, onError: (Object e) {
+    debugPrint('AdMob init failed: $e');
+  }));
+  try {
+    await SubscriptionService.initialize();
+  } catch (e) {
+    debugPrint('RevenueCat init failed: $e');
+  }
   runApp(const ShortsStudioApp());
 }
 
