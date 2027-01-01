@@ -34,7 +34,11 @@ flutter analyze
 flutter build apk --release --no-shrink
 ```
 
-`Build Android APK` workflow'u da bu adımları çalıştırıp APK'yı artifact olarak yükler. Workflow, Android Gradle projesini Flutter ile üretir ve uygulamanın manifest'ini uygular.
+`Build Android APK` workflow'u da bu adımları çalıştırır, imzayı ve paket adını (`com.mgtechnology.shortsstudioai`) doğrulayıp APK'yı artifact olarak yükler. Android projesi `app/android/` altındadır.
+
+APK, debug anahtarıyla imzalanır (Google Play'e yayınlamadan önce release anahtarı ayarlayın). CI her çalışmada yeni bir debug anahtarı üretebilir; bu durumda yeni APK eskisinin üzerine kurulamaz, önce eski sürümü kaldırın. Kalıcı imza için `keytool -genkeypair -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"` ile bir anahtar üretip `base64 -w0 debug.keystore` çıktısını `DEBUG_KEYSTORE_BASE64` adlı repository secret'ı olarak ekleyin; anahtarı repoya koymayın.
+
+Uygulama ikonları `python tools/generate_icon.py` (Pillow ve DejaVu/Liberation Bold yazı tipi gerekir) ile yeniden üretilir.
 
 Uygulama, derleme zamanı `--dart-define` ayarları yoksa güvenli demo modunda açılır. Gerçek GitHub Actions entegrasyonu için `GITHUB_REPOSITORY=owner/repo` ile birlikte Actions `workflow_dispatch`, workflow-run okuma ve artifact indirme izinleri olan bir GitHub token gerekir. **GitHub token'ını mobil APK'ya gömmek güvenli değildir; APK'dan çıkarılabilir.** Yayın ortamında istekleri doğrulayan ve GitHub App kimlik bilgilerini sunucu tarafında saklayan küçük bir backend/proxy kullanın; uzun ömürlü PAT'i istemciye koymayın. Yalnızca özel, kısa ömürlü test derlemelerinde token'ı dışarıdan verin:
 

@@ -24,16 +24,13 @@ jobs:
           flutter-version: "3.50.4"
           cache: true
 
-      - name: Generate Android Gradle wrapper
+      - name: Use a persistent signing key if configured
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          flutter create --platforms=android --project-name=shorts_studio_ai \
-            --org=com.shortsstudio "$RUNNER_TEMP/android-template"
-          cp -R "$RUNNER_TEMP/android-template/android" app/android
-          cp app/android-src/AndroidManifest.xml app/android/app/src/main/AndroidManifest.xml
-          if [ -f app/android/app/build.gradle.kts ]; then
-            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' app/android/app/build.gradle.kts
-          else
-            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/' app/android/app/build.gradle
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            mkdir -p ~/.android
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
           fi
 
       - name: Resolve packages and analyze
@@ -43,6 +40,13 @@ jobs:
       - name: Build release APK
         working-directory: app
         run: flutter build apk --release --no-shrink
+
+      - name: Verify APK signature and package
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          apk=app/build/app/outputs/flutter-apk/app-release.apk
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.mgtechnology.shortsstudioai'"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
